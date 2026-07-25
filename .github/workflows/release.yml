@@ -24,9 +24,6 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
             use_cross: false
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            use_cross: false
 
     steps:
       - uses: actions/checkout@v5
@@ -46,18 +43,10 @@ jobs:
       - name: Build
         run: ${{ matrix.use_cross && 'cross' || 'cargo' }} build --release --target ${{ matrix.target }}
 
-      - name: Package (Unix)
-        if: runner.os != 'Windows'
+      - name: Package
         run: |
           cd target/${{ matrix.target }}/release
           tar czf ../../../tumbler-${{ github.ref_name }}-${{ matrix.target }}.tar.gz tumbler
-          cd ../../..
-
-      - name: Package (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          cd target/${{ matrix.target }}/release
-          Compress-Archive -Path tumbler.exe -DestinationPath ../../../tumbler-${{ github.ref_name }}-${{ matrix.target }}.zip
           cd ../../..
 
       - name: Upload artifact

@@ -274,6 +274,40 @@ fn bits_zero_exits_with_error() {
     );
 }
 
+#[test]
+fn bits_non_finite_exits_with_error() {
+    // A float-to-int cast saturates, so these would otherwise ask for
+    // usize::MAX words and hang.
+    for value in ["inf", "-inf", "NaN"] {
+        let (ok, _, stderr) = run(&["--print", "--bits", value]);
+        assert!(!ok, "expected non-zero exit for --bits {value}");
+        assert!(
+            stderr.contains("finite"),
+            "--bits {value} should report a finiteness error, got: {stderr:?}"
+        );
+    }
+}
+
+#[test]
+fn bits_beyond_maximum_exits_with_error() {
+    let (ok, _, stderr) = run(&["--print", "--bits", "1e30"]);
+    assert!(!ok, "expected non-zero exit for an unreachable bit target");
+    assert!(
+        stderr.contains("exceeds the maximum"),
+        "error should name the word-count cap, got: {stderr:?}"
+    );
+}
+
+#[test]
+fn words_beyond_maximum_exits_with_error() {
+    let (ok, _, stderr) = run(&["--print", "--words", "99999999999999"]);
+    assert!(!ok, "expected non-zero exit for an absurd word count");
+    assert!(
+        stderr.contains("exceeds the maximum"),
+        "error should name the word-count cap, got: {stderr:?}"
+    );
+}
+
 // ── version flag ─────────────────────────────────────────────────────────────
 
 #[test]
@@ -348,5 +382,61 @@ fn bad_device_exits_with_error() {
     assert!(
         stderr.contains("/nonexistent/device"),
         "error should name the bad device, got: {stderr:?}"
+    );
+}
+
+#[test]
+fn errors_are_reported_in_plain_prose() {
+    // Not the Debug repr of io::Error, which leaks `Custom { kind: ... }`.
+    let (_, _, stderr) = run(&["--print", "--device", "/nonexistent/device"]);
+    assert!(
+        stderr.starts_with("error: ") && !stderr.contains("kind:"),
+        "error should be a plain 'error: ...' line, got: {stderr:?}"
+    );
+}
+
+#[test]
+fn stuck_entropy_source_errors_instead_of_hanging() {
+    // /dev/zero is a character device that never varies. Without a stuck-source
+    // check the rejection loop spins forever on a 7776-word list.
+    let (ok, _, stderr) = run(&["--print", "--device", "/dev/zero"]);
+    assert!(!ok, "expected non-zero exit for a constant entropy source");
+    assert!(
+        stderr.contains("stuck or defective"),
+        "error should identify the source as stuck, got: {stderr:?}"
+    );
+}
+
+#[test]
+fn dice_with_explicit_device_exits_with_error() {
+    // Including the device that happens to be the default.
+    for device in ["/dev/urandom", "/dev/hwrng"] {
+        let (ok, _, stderr) = run(&["--dice", "--device", device, "--print"]);
+        assert!(!ok, "expected non-zero exit for --dice --device {device}");
+        assert!(
+            stderr.contains("mutually exclusive"),
+            "error should explain the conflict, got: {stderr:?}"
+        );
+    }
+}
+
+#[test]
+fn count_above_one_warns_that_output_goes_to_stdout() {
+    let (ok, stdout, stderr) = run(&["--count", "2", "--separator", " "]);
+    assert!(ok, "--count 2 exited with error; stderr: {stderr}");
+    assert!(
+        stderr.contains("stdout"),
+        "clipboard mode with --count 2 should warn on stderr, got: {stderr:?}"
+    );
+    assert_eq!(stdout.lines().count(), 2, "stdout: {stdout:?}");
+}
+
+#[test]
+fn explicit_print_does_not_warn_about_count() {
+    let (ok, _, stderr) = run(&["--print", "--count", "2"]);
+    assert!(ok);
+    assert!(
+        !stderr.contains("note:"),
+        "--print already opts into stdout; no note expected, got: {stderr:?}"
     );
 }

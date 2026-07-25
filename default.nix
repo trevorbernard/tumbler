@@ -18,9 +18,10 @@ rustPlatform.buildRustPackage {
     pkgs.pkg-config
   ];
   meta = with pkgs.lib; {
-    description = "";
+    description = "Diceware passphrase generator with selectable entropy sources";
     homepage = "https://github.com/trevorbernard/tumbler";
     license = licenses.mit;
+    platforms = platforms.unix;
     maintainers = [
       {
         github = "trevorbernard";
