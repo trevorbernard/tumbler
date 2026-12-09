@@ -60,7 +60,7 @@
           });
       in
         {inherit default;}
-        // pkgs.lib.optionalAttrs pkgs.stdenv.isLinux {
+        // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           inherit static;
           dockerImage = pkgs.dockerTools.buildLayeredImage {
             name = "tumbler";
